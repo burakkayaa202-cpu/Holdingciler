@@ -437,17 +437,16 @@ const isSameChat = (msgRoom, currentRoom) => {
 const canSeeInChat = (msgRoom, user) => {
   const r = msgRoom || ROOM_GENERAL;
   if(r === ROOM_GENERAL || r === "general") return true;
-  if(r.startsWith("dm:")){
-    const parts = r.slice(3).split("__");
-    return parts.includes(user);
-  }
+  if(r.startsWith("dm:")) return r.slice(3).split("__").includes(user);
   if(r.startsWith("grp:")){
     const g = groups[r];
-    if(!g) return true;
-    return !Array.isArray(g.members) || !g.members.length || g.members.includes(user);
+    return !!g && Array.isArray(g.members) && g.members.includes(user);
   }
-  return true;
+  return false;
 };
+const filterRoomQuery = (q, room) => room === ROOM_GENERAL
+  ? q.or("room_id.eq.room:general,room_id.eq.general,room_id.is.null")
+  : q.eq("room_id", room);
 function trackRecentDM(peer){
   if(!peer || peer === me) return;
   recentDMs = [peer, ...recentDMs.filter(x=>x!==peer)].slice(0, 25);
@@ -908,7 +907,11 @@ function switchChat(chatId, dmPeer){
   if(dmPeer) trackRecentDM(dmPeer);
   updateHeaderChat();
   applyTheme(activeChat);
+  ALL_MSGS = J("mc_"+activeChat, []);
+  shown.clear();
+  ALL_MSGS.forEach(m=>shown.add(String(m.id)));
   rebuildChatView();
+  fetchLatest();
 }
 
 async function clearChatMessages(targetChatId){
@@ -1042,7 +1045,7 @@ function rebuildChatView(keepScroll){
 }
 
 let cacheT = 0;
-function saveCache(){ clearTimeout(cacheT); cacheT = setTimeout(()=>SJ("mc",ALL_MSGS.slice(-120)),900); }
+function saveCache(){ clearTimeout(cacheT); cacheT = setTimeout(()=>SJ("mc_"+activeChat,ALL_MSGS.slice(-120)),900); }
 
 function removeMsgLocally(msgId){
   const sid = String(msgId);
@@ -1139,7 +1142,9 @@ function ingestIncomingMessage(m, fromRealtime){
 const histN = () => +(LS.get("hist")||100);
 async function fetchLatest(){
   const N = histN();
-  const r = await db.from("messages").select().order("created_at",{ascending:false}).limit(N);
+  let q = db.from("messages").select();
+  q = filterRoomQuery(q, activeChat);
+  const r = await q.order("created_at",{ascending:false}).limit(N);
   const rows = (r.data||[]).reverse();
   ALL_MSGS = rows;
   shown.clear();
@@ -1154,20 +1159,24 @@ async function fetchLatest(){
   saveCache();
 }
 async function initMessages(){
-  const cache = J("mc",[]);
+  const cache = J("mc_"+activeChat,[]);
   if(cache.length){
     ALL_MSGS = cache;
     cache.forEach(m=>{ shown.add(String(m.id)); knownNames.add(m.sender); });
     rebuildChatView(false);
     const lastTs = cache[cache.length-1].created_at;
-    const r = await db.from("messages").select().gt("created_at",lastTs).order("created_at",{ascending:true}).limit(500);
+    let q = db.from("messages").select().gt("created_at",lastTs);
+    q = filterRoomQuery(q, activeChat);
+    const r = await q.order("created_at",{ascending:true}).limit(500);
     (r.data||[]).forEach(m=>ingestIncomingMessage(m, false));
   }
   await fetchLatest();
 }
 async function loadOlder(){
   if(!ALL_MSGS.length) return;
-  const r = await db.from("messages").select().lt("created_at",ALL_MSGS[0].created_at).order("created_at",{ascending:false}).limit(50);
+  let q = db.from("messages").select().lt("created_at",ALL_MSGS[0].created_at);
+  q = filterRoomQuery(q, activeChat);
+  const r = await q.order("created_at",{ascending:false}).limit(50);
   const rows = (r.data||[]).reverse();
   rows.forEach(m=>{ shown.add(String(m.id)); knownNames.add(m.sender); });
   ALL_MSGS = rows.concat(ALL_MSGS);
@@ -1222,10 +1231,7 @@ async function send(extra,text){
   if(text === undefined) $("t").value = "";
   const payload = Object.assign({sender:me, body:body, room_id:activeChat}, extra);
   let r = await db.from("messages").insert(payload).select().single();
-  if(r.error && String(r.error.message||"").toLowerCase().includes("room_id")){
-    const fallback = Object.assign({sender:me, body:body}, extra);
-    r = await db.from("messages").insert(fallback).select().single();
-  }
+  // Never retry without room_id: that can leak private messages into general chat.
   if(r.error){ alert("Gönderilemedi: " + r.error.message); return; }
   const saved = Object.assign({room_id: activeChat}, r.data);
   ingestIncomingMessage(saved, false);
@@ -1775,7 +1781,7 @@ function addTile(id,name,local){
 async function joinCall(video){
   if(call) return false;
   let stream;
-  try{ stream = await navigator.mediaDevices.getUserMedia({audio:true, video: video ? {facingMode:"user"} : false}); }
+  try{ stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}, video: video ? {facingMode:"user"} : false}); }
   catch(e){ alert("Kamera/mikrofon izni verilmedi: " + e.message); return false; }
   call = {video:video, peers:{}, local:stream, cam:video, facing:"user"};
   $("grid").innerHTML = ""; call.lt = addTile(myId,me,true); call.lt.v.srcObject = stream;
@@ -1791,7 +1797,7 @@ function mkPeer(id,name){
   call.peers[id] = p;
   call.local.getTracks().forEach(tr=>pc.addTrack(tr,call.local));
   pc.onicecandidate = e => { if(e.candidate) sig("ice",{to:id,c:e.candidate}); };
-  pc.ontrack = e => { p.tile.v.srcObject = e.streams[0]; };
+  pc.ontrack = e => { if(e.streams && e.streams[0]) p.tile.v.srcObject = e.streams[0]; else { const rs = p.tile.v.srcObject || new MediaStream(); rs.addTrack(e.track); p.tile.v.srcObject = rs; } p.tile.v.play().catch(()=>{}); };
   pc.onconnectionstatechange = () => { if(pc.connectionState==="failed" || pc.connectionState==="closed") dropPeer(id,pc); };
   return p;
 }
