@@ -1374,11 +1374,11 @@ function openSettingsPage(){
     '<div class="hero" id="sp-pr"><div class="a" data-av="'+esc(me)+'"></div><div><b>'+esc(dn(me))+'</b></div></div>'
     + rowBtn("sp-gz","lock","Gizlilik") + rowBtn("sp-sh","chat","Sohbetler") + rowBtn("sp-tm","palette","Temalar")
     + rowBtn("sp-wl","wall","Duvar kağıdı") + rowBtn("sp-ks","sliders","Kişiselleştirme") + rowBtn("sp-kt","users","Kişiler ve Gruplar")
-    + rowBtn("sp-dp","db","Depolama ve veri") + rowBtn("sp-gn","download","Güncellemeler") + rowBtn("sp-cx","logout","Çıkış yap","red");
+    + rowBtn("sp-not","bell","Bildirim ayarları") + rowBtn("sp-dp","db","Depolama ve veri") + rowBtn("sp-gn","download","Güncellemeler") + rowBtn("sp-cx","logout","Çıkış yap","red");
   refreshAv($("spc")); $("sp").style.display = "flex";
   $("sp-pr").onclick = () => pageProfile(); $("sp-gz").onclick = pageGizlilik; $("sp-sh").onclick = pageSohbetler;
   $("sp-tm").onclick = pageTemalar; $("sp-wl").onclick = pageWall; $("sp-ks").onclick = pageKisisel;
-  $("sp-kt").onclick = pageKisiler; $("sp-dp").onclick = pageDepolama; $("sp-gn").onclick = pageGuncelleme;
+  $("sp-kt").onclick = pageKisiler; $("sp-not").onclick = () => { if(NA && NA.openNotificationSettings) NA.openNotificationSettings(); else toast("Cihaz ayarlarından Holdingciler bildirimlerini aç."); }; $("sp-dp").onclick = pageDepolama; $("sp-gn").onclick = pageGuncelleme;
   $("sp-cx").onclick = () => { if(!confirm("Çıkış yapılsın mı?")) return; LS.remove ? LS.remove("me") : LS.set("me",""); LS.set("mc","[]"); location.reload(); };
 }
 
