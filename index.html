@@ -1548,7 +1548,7 @@ function pageGuncelleme(){
           if(!r.ok) throw new Error("HTTP "+r.status);
           const j = await r.json(), d = new Date(j.commit.committer.date);
           if(dev) out.textContent = "Son kayıt: " + d.toLocaleString("tr-TR");
-          else if(d > new Date(BUILD)) out.innerHTML = "<b>Yeni sürüm var.</b><br><a href='"+INVITE_URL+"'>İndirme sayfasını aç</a>";
+          else if(d > new Date(BUILD)) out.innerHTML = "<b>Yeni sürüm var.</b><br><a href='"+INVITE_URL+"'>Güncelle</a>";
           else out.textContent = "Uygulaman güncel.";
         }catch(e){ out.textContent = "Kontrol edilemedi (" + e.message + ")"; }
       };
