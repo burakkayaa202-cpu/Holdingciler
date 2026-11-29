@@ -291,7 +291,7 @@ footer{display:flex;gap:8px;padding:8px;padding-bottom:calc(8px + env(safe-area-
   <div class="lf" id="lg1">
     <input id="lname" type="text" placeholder="Adın veya takma adın" maxlength="30" autocomplete="nickname">
     <select id="lcc"></select>
-    <input id="lph" type="tel" inputmode="tel" placeholder="Telefon (isteğe bağlı)" autocomplete="tel-national">
+    <input id="lph" type="tel" inputmode="tel" placeholder="Telefon numaranız" autocomplete="tel-national">
     <button class="btn" id="lenter">Sohbete katıl</button>
   </div>
   <div class="err" id="lerr"></div>
@@ -1232,7 +1232,7 @@ async function send(extra,text){
   const payload = Object.assign({sender:me, body:body, room_id:activeChat}, extra);
   let r = await db.from("messages").insert(payload).select().single();
   // Never retry without room_id: that can leak private messages into general chat.
-  if(r.error){ alert("Gönderilemedi: " + r.error.message); return; }
+  if(r.error){ toast("Mesaj gönderilemedi: " + r.error.message); return; }
   const saved = Object.assign({room_id: activeChat}, r.data);
   ingestIncomingMessage(saved, false);
   bc("new_msg", {msg: saved});
