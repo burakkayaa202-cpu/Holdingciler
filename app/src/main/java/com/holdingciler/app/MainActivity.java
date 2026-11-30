@@ -2,10 +2,9 @@ package com.holdingciler.app;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
@@ -28,10 +27,10 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.app.NotificationCompat;
-import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 import androidx.webkit.WebViewAssetLoader;
+
+import com.google.firebase.messaging.FirebaseMessaging;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -40,21 +39,21 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
 
 public class MainActivity extends AppCompatActivity {
 
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + HOST + "/assets/index.html";
-    private static final String NOTIF_CHANNEL_ID = "holdingciler_messages";
-    private static final String EXTRA_CHAT_ID = "chatId";
+    private static final String EXTRA_CHAT_ID = NotificationHelper.EXTRA_CHAT_ID;
+
+    /** FCM servisi, uygulama ekrandayken bildirim göstermesin diye kullanır. */
+    public static volatile boolean isForeground = false;
 
     private WebView webView;
     private PermissionRequest pendingWebRequest;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingChatId;
     private boolean pageLoaded = false;
-    private final AtomicInteger notifSeq = new AtomicInteger(100);
 
     private ActivityResultLauncher<String[]> permLauncher;
     private ActivityResultLauncher<Intent> fileLauncher;
@@ -213,15 +212,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void createNotificationChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
-        NotificationChannel ch = new NotificationChannel(
-                NOTIF_CHANNEL_ID,
-                "Sohbet Mesajları",
-                NotificationManager.IMPORTANCE_HIGH);
-        ch.setDescription("Yeni mesaj ve grup bildirimleri");
-        ch.enableVibration(true);
-        NotificationManager nm = getSystemService(NotificationManager.class);
-        if (nm != null) nm.createNotificationChannel(ch);
+        NotificationHelper.createChannel(this);
     }
 
     // ------------------------------------------------------------- helpers
@@ -235,9 +226,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private boolean hasNotificationPermission() {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
-                || ContextCompat.checkSelfPermission(this,
-                Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        return NotificationHelper.hasPermission(this);
     }
 
     /** Bildirime tıklanınca ilgili sohbeti web tarafına bildirir. */
@@ -307,41 +296,22 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void notify(String title, String body, String chatId) {
-            if (!hasNotificationPermission()) return;
-            try {
-                Intent openIntent = new Intent(MainActivity.this, MainActivity.class);
-                openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                if (chatId != null) openIntent.putExtra(EXTRA_CHAT_ID, chatId);
+            NotificationHelper.show(MainActivity.this, title, body, chatId);
+        }
 
-                // Her sohbet için ayrı requestCode: extra'lar birbirini ezmesin.
-                int requestCode = chatId != null ? chatId.hashCode() : 0;
-                PendingIntent pi = PendingIntent.getActivity(
-                        MainActivity.this,
-                        requestCode,
-                        openIntent,
-                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-
-                int smallIcon = getApplicationInfo().icon != 0
-                        ? getApplicationInfo().icon
-                        : android.R.drawable.ic_dialog_email;
-
-                String safeTitle = title != null && !title.isEmpty() ? title : "Sohbet Odası";
-                String safeBody = body != null ? body : "Yeni mesaj";
-
-                NotificationCompat.Builder b = new NotificationCompat.Builder(
-                        MainActivity.this, NOTIF_CHANNEL_ID)
-                        .setSmallIcon(smallIcon)
-                        .setContentTitle(safeTitle)
-                        .setContentText(safeBody)
-                        .setStyle(new NotificationCompat.BigTextStyle().bigText(safeBody))
-                        .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-                        .setPriority(NotificationCompat.PRIORITY_HIGH)
-                        .setAutoCancel(true)
-                        .setContentIntent(pi);
-
-                NotificationManagerCompat.from(MainActivity.this)
-                        .notify(notifSeq.incrementAndGet(), b.build());
-            } catch (Exception ignored) { }
+        /**
+         * FCM token'ını JS'e verir: window.__fcmToken(token).
+         * Bu token'ı sunucuna kaydet; push'lar bu token'a gönderilecek.
+         */
+        @JavascriptInterface
+        public void getFcmToken() {
+            SharedPreferences sp = getSharedPreferences(
+                    AppFirebaseService.PREFS, Context.MODE_PRIVATE);
+            FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> {
+                if (token == null) return;
+                sp.edit().putString(AppFirebaseService.KEY_TOKEN, token).apply();
+                runJs("window.__fcmToken&&window.__fcmToken(" + JSONObject.quote(token) + ")");
+            });
         }
 
         @JavascriptInterface
@@ -427,11 +397,13 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        isForeground = true;
         if (webView != null) webView.onResume();
     }
 
     @Override
     protected void onPause() {
+        isForeground = false;
         if (webView != null) webView.onPause();
         super.onPause();
     }
