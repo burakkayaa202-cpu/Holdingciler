@@ -1000,10 +1000,11 @@ function renderMainMenu(){
   $("m-se").onclick = () => { menuShow(false); openSettingsPage(); };
 }
 $("mb").onclick = () => openSettingsPage();
-function setNavActive(id){ ["nav-chats","nav-status","nav-channels","nav-calls"].forEach(k=>$(k).classList.toggle("active",k===id)); }
-$("nav-chats").onclick=()=>{ setNavActive("nav-chats"); $("sp").style.display="none"; $("subp").style.display="none"; $("menu").style.display="none"; };
-$("nav-updates").onclick=()=>{ setNavActive("nav-updates"); pageGuncelleme(); };
-$("nav-calls").onclick=()=>{ setNavActive("nav-calls"); document.body.classList.remove("home-list"); openSub("Aramalar", '<div class="hero"><div class="a" style="background:var(--ac)">'+ic("phone")+'</div><div><b>Arama geçmişi</b><small>Arama kayıtları bu cihazda gösterilir.</small></div></div><div class="note" style="padding:16px">Henüz arama geçmişi kaydedilmiyor. Sesli veya görüntülü arama başlatmak için sohbet açıp üstteki arama simgesini kullan.</div>'); };
+function setNavActive(id){ ["nav-chats","nav-status","nav-channels","nav-calls"].forEach(k=>{const el=$(k);if(el)el.classList.toggle("active",k===id);});}
+$("nav-chats").onclick=()=>{setNavActive("nav-chats");document.body.classList.add("home-list");$("sp").style.display="none";$("subp").style.display="none";$("menu").style.display="none";$("mback").style.display="none";renderSideChats();};
+$("nav-status").onclick=()=>{setNavActive("nav-status");document.body.classList.remove("home-list");$("sp").style.display="none";openStatusPage();};
+$("nav-channels").onclick=()=>{setNavActive("nav-channels");document.body.classList.remove("home-list");$("sp").style.display="none";openChannelsPage();};
+$("nav-calls").onclick=()=>{setNavActive("nav-calls");document.body.classList.remove("home-list");$("sp").style.display="none";openSub("Aramalar",'<div class="hero"><div class="a" style="background:var(--ac)">'+ic("phone")+'</div><div><b>Arama geçmişi</b><small>Arama kayıtları</small></div></div><div class="note" style="padding:16px">Arama geçmişi henüz kaydedilmiyor. Sohbet açıp üstteki arama simgesinden arama başlatabilirsin.</div>');};
 $("mback").onclick = () => menuShow(false);
 $("x").onclick = closeViewerModal;
 
