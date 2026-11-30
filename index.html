@@ -78,7 +78,7 @@ footer{display:flex;gap:8px;padding:8px;padding-bottom:calc(8px + env(safe-area-
 #msgact button.red{color:#ff6b6b}
 
 /* menü */
-#mback{display:none;position:fixed;inset:0;z-index:49}
+#mback{display:none;position:fixed;inset:0;z-index:17}
 #menu{display:none;position:fixed;top:calc(52px + env(safe-area-inset-top));left:8px;background:var(--pn);border-radius:14px;box-shadow:0 8px 28px #0009;z-index:50;min-width:255px;max-height:80dvh;overflow-y:auto}
 #menu .mh{display:flex;align-items:center;gap:12px;padding:14px;border-bottom:1px solid var(--bd)}
 #menu .mh .a{width:44px;height:44px;font-size:18px}
@@ -1001,10 +1001,11 @@ function renderMainMenu(){
 }
 $("mb").onclick = () => openSettingsPage();
 function setNavActive(id){ ["nav-chats","nav-status","nav-channels","nav-calls"].forEach(k=>{const el=$(k);if(el)el.classList.toggle("active",k===id);});}
-$("nav-chats").onclick=()=>{setNavActive("nav-chats");document.body.classList.add("home-list");$("sp").style.display="none";$("subp").style.display="none";$("menu").style.display="none";$("mback").style.display="none";renderSideChats();};
-$("nav-status").onclick=()=>{setNavActive("nav-status");document.body.classList.remove("home-list");$("sp").style.display="none";openStatusPage();};
-$("nav-channels").onclick=()=>{setNavActive("nav-channels");document.body.classList.remove("home-list");$("sp").style.display="none";openChannelsPage();};
-$("nav-calls").onclick=()=>{setNavActive("nav-calls");document.body.classList.remove("home-list");$("sp").style.display="none";openSub("Aramalar",'<div class="hero"><div class="a" style="background:var(--ac)">'+ic("phone")+'</div><div><b>Arama geçmişi</b><small>Arama kayıtları</small></div></div><div class="note" style="padding:16px">Arama geçmişi henüz kaydedilmiyor. Sohbet açıp üstteki arama simgesinden arama başlatabilirsin.</div>');};
+function closeNavOverlays(){ $("menu").style.display="none"; $("mback").style.display="none"; $("sp").style.display="none"; $("subp").style.display="none"; $("v").style.display="none"; $("msgact").style.display="none"; $("cps").style.display="none"; }
+$("nav-chats").onclick=()=>{closeNavOverlays();setNavActive("nav-chats");document.body.classList.add("home-list");renderSideChats();};
+$("nav-status").onclick=()=>{closeNavOverlays();setNavActive("nav-status");document.body.classList.remove("home-list");openStatusPage();};
+$("nav-channels").onclick=()=>{closeNavOverlays();setNavActive("nav-channels");document.body.classList.remove("home-list");openChannelsPage();};
+$("nav-calls").onclick=()=>{closeNavOverlays();setNavActive("nav-calls");document.body.classList.remove("home-list");openSub("Aramalar",'<div class="hero"><div class="a" style="background:var(--ac)">'+ic("phone")+'</div><div><b>Arama geçmişi</b><small>Arama kayıtları</small></div></div><div class="note" style="padding:16px">Arama geçmişi henüz kaydedilmiyor. Sohbet açıp üstteki arama simgesinden arama başlatabilirsin.</div>');};
 $("mback").onclick = () => menuShow(false);
 $("x").onclick = closeViewerModal;
 
