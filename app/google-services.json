@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "228558168754",
+    "project_id": "holdingciler",
+    "storage_bucket": "holdingciler.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:228558168754:android:7b0f80c27ead6aeef55fab",
+        "android_client_info": {
+          "package_name": "com.holdingciler.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAAzSR4ON4v7RYrWehmgH52XFZmYt7B_sU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
