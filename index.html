@@ -1556,7 +1556,13 @@ function pageGuncelleme(){
       $("gn-ck").onclick = async () => {
         const out = $("gn-r"); out.textContent = "Kontrol ediliyor...";
         try{
-          const r = await fetch("https://api.github.com/repos/"+REPO+"/releases/latest");\n          if(!r.ok) throw new Error("Yayınlanmış sürüm bulunamadı.");\n          const release = await r.json(); const apk = (release.assets||[]).find(a=>a.name.toLowerCase().endsWith(".apk"));\n          if(!apk){out.textContent="Sürüm bulundu ama APK dosyası yayınlanmamış.";return;}\n          if(dev || release.tag_name !== "v"+APP_VER){out.innerHTML="<b>"+esc(release.name||release.tag_name)+" hazır.</b><br><button class=\'btn\' id=\'gn-install\'>Güncelle</button>";$("gn-install").onclick=()=>{if(NA&&NA.downloadAndInstallApk)NA.downloadAndInstallApk(apk.browser_download_url);else window.open(apk.browser_download_url,"_blank");};}\n          else out.textContent="Uygulaman güncel.";\n        }catch(e){ out.textContent = "Kontrol edilemedi (" + e.message + ")"; }
+          const r = await fetch("https://api.github.com/repos/"+REPO+"/releases/latest");
+          if(!r.ok) throw new Error("Yayınlanmış sürüm bulunamadı.");
+          const release = await r.json(); const apk = (release.assets||[]).find(a=>a.name.toLowerCase().endsWith(".apk"));
+          if(!apk){out.textContent="Sürüm bulundu ama APK dosyası yayınlanmamış.";return;}
+          if(dev || release.tag_name !== "v"+APP_VER){out.innerHTML="<b>"+esc(release.name||release.tag_name)+" hazır.</b><br><button class=\'btn\' id=\'gn-install\'>Güncelle</button>";$("gn-install").onclick=()=>{if(NA&&NA.downloadAndInstallApk)NA.downloadAndInstallApk(apk.browser_download_url);else window.open(apk.browser_download_url,"_blank");};}
+          else out.textContent="Uygulaman güncel.";
+        }catch(e){ out.textContent = "Kontrol edilemedi (" + e.message + ")"; }
       };
     });
 }
