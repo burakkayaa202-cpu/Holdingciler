@@ -3,7 +3,6 @@ package com.holdingciler.app;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.NotificationChannel;
-import android.app.DownloadManager;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Intent;
@@ -12,9 +11,9 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
 import android.provider.ContactsContract;
 import android.provider.Settings;
+import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -37,18 +36,24 @@ import androidx.webkit.WebViewAssetLoader;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
-import android.content.IntentFilter;
 
 public class MainActivity extends AppCompatActivity {
 
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + HOST + "/assets/index.html";
     private static final String NOTIF_CHANNEL_ID = "holdingciler_messages";
+    private static final String EXTRA_CHAT_ID = "chatId";
 
     private WebView webView;
     private PermissionRequest pendingWebRequest;
     private ValueCallback<Uri[]> filePathCallback;
+    private String pendingChatId;
+    private boolean pageLoaded = false;
     private final AtomicInteger notifSeq = new AtomicInteger(100);
 
     private ActivityResultLauncher<String[]> permLauncher;
@@ -64,14 +69,38 @@ public class MainActivity extends AppCompatActivity {
         createNotificationChannel();
 
         webView = new WebView(this);
+        webView.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(webView);
 
+        registerLaunchers();
+        setupWebView();
+        setupBackHandling();
+
+        pendingChatId = intent_chatId(getIntent());
+
+        if (savedInstanceState != null) {
+            webView.restoreState(savedInstanceState);
+        } else {
+            webView.loadUrl(START_URL);
+        }
+    }
+
+    // ---------------------------------------------------------------- setup
+
+    private void registerLaunchers() {
         permLauncher = registerForActivityResult(
                 new ActivityResultContracts.RequestMultiplePermissions(),
                 result -> {
-                    if (pendingWebRequest == null) return;
-                    pendingWebRequest.grant(pendingWebRequest.getResources());
+                    PermissionRequest req = pendingWebRequest;
                     pendingWebRequest = null;
+                    if (req == null) return;
+                    // Sadece kullanıcı tüm izinleri verdiyse izin ver, aksi halde reddet.
+                    if (!result.containsValue(false)) {
+                        req.grant(req.getResources());
+                    } else {
+                        req.deny();
+                    }
                 });
 
         fileLauncher = registerForActivityResult(
@@ -86,13 +115,15 @@ public class MainActivity extends AppCompatActivity {
 
         contactsLauncher = registerForActivityResult(
                 new ActivityResultContracts.RequestPermission(),
-                granted -> webView.evaluateJavascript(
-                        "window.__contactsPerm&&window.__contactsPerm(" + granted + ")", null));
+                granted -> runJs("window.__contactsPerm&&window.__contactsPerm(" + granted + ")"));
 
         notifLauncher = registerForActivityResult(
                 new ActivityResultContracts.RequestPermission(),
-                granted -> { });
+                granted -> runJs("window.__notifPerm&&window.__notifPerm(" + granted + ")"));
+    }
 
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    private void setupWebView() {
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
                 .setDomain(HOST)
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
@@ -105,7 +136,10 @@ public class MainActivity extends AppCompatActivity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setGeolocationEnabled(false);
 
         webView.addJavascriptInterface(new Bridge(), "NativeApp");
 
@@ -124,12 +158,23 @@ public class MainActivity extends AppCompatActivity {
                 } catch (Exception ignored) { }
                 return true;
             }
+
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                pageLoaded = true;
+                dispatchPendingChat();
+            }
         });
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 runOnUiThread(() -> handleWebPermission(request));
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (pendingWebRequest == request) pendingWebRequest = null;
             }
 
             @Override
@@ -146,87 +191,150 @@ public class MainActivity extends AppCompatActivity {
                 return true;
             }
         });
+    }
 
+    private void setupBackHandling() {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
                 webView.evaluateJavascript(
                         "(window.__back&&window.__back())?true:false",
                         value -> {
-                            if (!"true".equals(value)) {
+                            if ("true".equals(value)) return;
+                            if (webView.canGoBack()) {
+                                webView.goBack();
+                            } else {
                                 setEnabled(false);
                                 getOnBackPressedDispatcher().onBackPressed();
                             }
                         });
             }
         });
-
-        if (savedInstanceState != null) {
-            webView.restoreState(savedInstanceState);
-        } else {
-            webView.loadUrl(START_URL);
-        }
     }
 
     private void createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel ch = new NotificationChannel(
-                    NOTIF_CHANNEL_ID,
-                    "Sohbet Mesajları",
-                    NotificationManager.IMPORTANCE_HIGH
-            );
-            ch.setDescription("Yeni mesaj ve grup bildirimleri");
-            ch.enableVibration(true);
-            NotificationManager nm = getSystemService(NotificationManager.class);
-            if (nm != null) nm.createNotificationChannel(ch);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationChannel ch = new NotificationChannel(
+                NOTIF_CHANNEL_ID,
+                "Sohbet Mesajları",
+                NotificationManager.IMPORTANCE_HIGH);
+        ch.setDescription("Yeni mesaj ve grup bildirimleri");
+        ch.enableVibration(true);
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (nm != null) nm.createNotificationChannel(ch);
+    }
+
+    // ------------------------------------------------------------- helpers
+
+    private void runJs(String js) {
+        if (webView != null) webView.evaluateJavascript(js, null);
+    }
+
+    private static String intent_chatId(Intent intent) {
+        return intent != null ? intent.getStringExtra(EXTRA_CHAT_ID) : null;
+    }
+
+    private boolean hasNotificationPermission() {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+                || ContextCompat.checkSelfPermission(this,
+                Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** Bildirime tıklanınca ilgili sohbeti web tarafına bildirir. */
+    private void dispatchPendingChat() {
+        if (!pageLoaded || pendingChatId == null) return;
+        String id = pendingChatId;
+        pendingChatId = null;
+        runJs("window.__openChat&&window.__openChat(" + JSONObject.quote(id) + ")");
+    }
+
+    private void handleWebPermission(PermissionRequest request) {
+        // Sadece kendi içeriğimizden gelen izin isteklerine izin ver.
+        if (request.getOrigin() == null || !HOST.equals(request.getOrigin().getHost())) {
+            request.deny();
+            return;
+        }
+
+        List<String> needed = new ArrayList<>();
+        for (String r : request.getResources()) {
+            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) {
+                addIfMissing(needed, Manifest.permission.CAMERA);
+            } else if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) {
+                addIfMissing(needed, Manifest.permission.RECORD_AUDIO);
+            }
+        }
+
+        if (needed.isEmpty()) {
+            request.grant(request.getResources());
+        } else {
+            if (pendingWebRequest != null) pendingWebRequest.deny();
+            pendingWebRequest = request;
+            permLauncher.launch(needed.toArray(new String[0]));
         }
     }
 
+    private void addIfMissing(List<String> list, String perm) {
+        if (ContextCompat.checkSelfPermission(this, perm) != PackageManager.PERMISSION_GRANTED) {
+            list.add(perm);
+        }
+    }
+
+    // -------------------------------------------------------------- bridge
+
     private class Bridge {
+
+        @JavascriptInterface
+        public boolean hasNotificationPermission() {
+            return MainActivity.this.hasNotificationPermission();
+        }
+
         @JavascriptInterface
         public void requestNotificationPerm() {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                if (ContextCompat.checkSelfPermission(MainActivity.this,
-                        Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                    runOnUiThread(() -> notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS));
-                }
-            }
+            if (hasNotificationPermission()) return;
+            runOnUiThread(() -> notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS));
         }
 
         @JavascriptInterface
         public void openNotificationSettings() {
-            try {
-                Intent intent = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
-                intent.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
-                startActivity(intent);
-            } catch (Exception ignored) { }
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                    intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                    startActivity(intent);
+                } catch (Exception ignored) { }
+            });
         }
 
         @JavascriptInterface
         public void notify(String title, String body, String chatId) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                if (ContextCompat.checkSelfPermission(MainActivity.this,
-                        Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                    return;
-                }
-            }
+            if (!hasNotificationPermission()) return;
             try {
                 Intent openIntent = new Intent(MainActivity.this, MainActivity.class);
                 openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                if (chatId != null) openIntent.putExtra(EXTRA_CHAT_ID, chatId);
+
+                // Her sohbet için ayrı requestCode: extra'lar birbirini ezmesin.
+                int requestCode = chatId != null ? chatId.hashCode() : 0;
                 PendingIntent pi = PendingIntent.getActivity(
                         MainActivity.this,
-                        0,
+                        requestCode,
                         openIntent,
-                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                );
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
                 int smallIcon = getApplicationInfo().icon != 0
                         ? getApplicationInfo().icon
                         : android.R.drawable.ic_dialog_email;
 
-                NotificationCompat.Builder b = new NotificationCompat.Builder(MainActivity.this, NOTIF_CHANNEL_ID)
+                String safeTitle = title != null && !title.isEmpty() ? title : "Sohbet Odası";
+                String safeBody = body != null ? body : "Yeni mesaj";
+
+                NotificationCompat.Builder b = new NotificationCompat.Builder(
+                        MainActivity.this, NOTIF_CHANNEL_ID)
                         .setSmallIcon(smallIcon)
-                        .setContentTitle(title != null && !title.isEmpty() ? title : "Sohbet Odası")
-                        .setContentText(body != null ? body : "Yeni mesaj")
+                        .setContentTitle(safeTitle)
+                        .setContentText(safeBody)
+                        .setStyle(new NotificationCompat.BigTextStyle().bigText(safeBody))
+                        .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                         .setPriority(NotificationCompat.PRIORITY_HIGH)
                         .setAutoCancel(true)
                         .setContentIntent(pi);
@@ -251,17 +359,28 @@ public class MainActivity extends AppCompatActivity {
         public String getContacts() {
             JSONArray arr = new JSONArray();
             if (!hasContactsPermission()) return arr.toString();
+
             String[] proj = {
                     ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
                     ContactsContract.CommonDataKinds.Phone.NUMBER
             };
+            Set<String> seen = new HashSet<>();
+
             try (Cursor c = getContentResolver().query(
-                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI, proj, null, null, null)) {
+                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI, proj, null, null,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE LOCALIZED ASC")) {
                 if (c != null) {
                     while (c.moveToNext()) {
+                        String name = c.getString(0);
+                        String phone = c.getString(1);
+                        if (phone == null || phone.isEmpty()) continue;
+                        // Aynı numarayı (boşluk/tire farkıyla) tekrar ekleme.
+                        String key = phone.replaceAll("[^0-9+]", "");
+                        if (!seen.add(key)) continue;
+
                         JSONObject o = new JSONObject();
-                        o.put("n", c.getString(0));
-                        o.put("p", c.getString(1));
+                        o.put("n", name != null ? name : phone);
+                        o.put("p", phone);
                         arr.put(o);
                     }
                 }
@@ -271,46 +390,50 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void share(String text) {
-            Intent i = new Intent(Intent.ACTION_SEND);
-            i.setType("text/plain");
-            i.putExtra(Intent.EXTRA_TEXT, text);
-            Intent chooser = Intent.createChooser(i, null);
-            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(chooser);
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_SEND);
+                    i.setType("text/plain");
+                    i.putExtra(Intent.EXTRA_TEXT, text);
+                    startActivity(Intent.createChooser(i, null));
+                } catch (Exception ignored) { }
+            });
         }
 
         @JavascriptInterface
         public void sms(String number, String text) {
-            Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(number)));
-            i.putExtra("sms_body", text);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            try {
-                startActivity(i);
-            } catch (Exception ignored) { }
+            if (number == null) return;
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_SENDTO,
+                            Uri.parse("smsto:" + Uri.encode(number)));
+                    i.putExtra("sms_body", text);
+                    startActivity(i);
+                } catch (Exception ignored) { }
+            });
         }
     }
 
-    private void handleWebPermission(PermissionRequest request) {
-        java.util.List<String> needed = new java.util.ArrayList<>();
-        for (String r : request.getResources()) {
-            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) {
-                addIfMissing(needed, Manifest.permission.CAMERA);
-            } else if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) {
-                addIfMissing(needed, Manifest.permission.RECORD_AUDIO);
-            }
-        }
-        if (needed.isEmpty()) {
-            request.grant(request.getResources());
-        } else {
-            pendingWebRequest = request;
-            permLauncher.launch(needed.toArray(new String[0]));
-        }
+    // ----------------------------------------------------------- lifecycle
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        pendingChatId = intent_chatId(intent);
+        dispatchPendingChat();
     }
 
-    private void addIfMissing(java.util.List<String> list, String perm) {
-        if (ContextCompat.checkSelfPermission(this, perm) != PackageManager.PERMISSION_GRANTED) {
-            list.add(perm);
-        }
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) webView.onResume();
+    }
+
+    @Override
+    protected void onPause() {
+        if (webView != null) webView.onPause();
+        super.onPause();
     }
 
     @Override
@@ -321,7 +444,22 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        if (webView != null) webView.destroy();
+        if (filePathCallback != null) {
+            filePathCallback.onReceiveValue(null);
+            filePathCallback = null;
+        }
+        if (pendingWebRequest != null) {
+            pendingWebRequest.deny();
+            pendingWebRequest = null;
+        }
+        if (webView != null) {
+            webView.stopLoading();
+            webView.removeJavascriptInterface("NativeApp");
+            ViewGroup parent = (ViewGroup) webView.getParent();
+            if (parent != null) parent.removeView(webView);
+            webView.destroy();
+            webView = null;
+        }
         super.onDestroy();
     }
 }
