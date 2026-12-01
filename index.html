@@ -184,11 +184,18 @@ footer{display:flex;gap:8px;padding:8px;padding-bottom:calc(8px + env(safe-area-
 .acts button{flex:1;padding:12px;border-radius:12px;background:var(--ip);font-weight:600}
 .acts button.pri{background:var(--ac);color:var(--actx)}
 
+/* branded empty chat state */
+.empty-state{margin:auto;max-width:360px;padding:28px 22px;text-align:center;color:var(--sb);display:flex;flex-direction:column;align-items:center;gap:10px}.empty-state .empty-mark{width:62px;height:62px;border-radius:20px;display:grid;place-items:center;background:color-mix(in srgb,var(--ac) 18%,transparent);color:var(--ac);font-size:28px}.empty-state b{color:var(--tx);font-size:17px}.empty-state p{margin:0;line-height:1.5;font-size:14px}.empty-state button{background:var(--ac);color:var(--actx);padding:10px 18px;border-radius:22px;font-weight:600;margin-top:4px}
 /* arama */
 #call{display:none;position:fixed;inset:0;background:#0d0d0d;z-index:20;flex-direction:column;color:#fff}
 #grid{flex:1;display:grid;gap:4px;padding:4px;padding-top:calc(4px + env(safe-area-inset-top));position:relative;min-height:0}
 #grid.g1,#grid.g2{grid-template-columns:1fr}
 #grid.gN{grid-template-columns:1fr 1fr;grid-auto-rows:1fr}
+#grid.audio-mode{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px}
+#grid.audio-mode .tile{background:transparent;flex:1;width:100%;max-height:380px;min-height:220px}
+#grid.audio-mode .tile .a{width:min(46vw,180px);height:min(46vw,180px);font-size:clamp(40px,12vw,76px);border-radius:50%;box-shadow:0 0 0 8px #ffffff0b,0 0 0 20px #ffffff05}
+#grid.audio-mode .tile video{display:none}
+#grid.audio-mode .tile .nm{position:static;background:transparent;font-size:18px;padding:10px 0 0}
 .tile{position:relative;background:#222;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:0}
 .tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .tile video.mir{transform:scaleX(-1)}
@@ -204,6 +211,7 @@ footer{display:flex;gap:8px;padding:8px;padding-bottom:calc(8px + env(safe-area-
 #ctl button.red .i{transform:rotate(135deg)}
 #ring{display:none;position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));background:var(--pn);color:var(--tx);z-index:35;border-radius:16px;padding:12px;box-shadow:0 6px 24px #0008;align-items:center;gap:10px}
 #ring span{flex:1;font-size:15px;display:flex;align-items:center;gap:8px}
+.ring-avatar{width:42px;height:42px;border-radius:50%;overflow:hidden;background:var(--ac);display:grid;place-items:center;flex-shrink:0}.ring-avatar img{width:100%;height:100%;object-fit:cover}
 #ring button{padding:10px 16px;border-radius:12px;background:var(--ac);color:var(--actx);font-weight:600}
 #ring button.no{background:var(--ip);color:var(--tx);padding:10px 12px;display:flex}
 
@@ -328,7 +336,7 @@ body{padding-bottom:64px} footer{padding-bottom:calc(8px + env(safe-area-inset-b
 </footer>
 </div>
 <div id="toast"></div>
-<nav id="bottom-nav" aria-label="Ana gezinme"><button id="nav-chats" class="active"><svg class="i"><use href="#i-chat"/></svg><span>Sohbetler</span></button><button id="nav-status"><svg class="i"><use href="#i-status"/></svg><span>Durum</span></button><button id="nav-channels"><svg class="i"><use href="#i-users"/></svg><span>Kanallar</span></button><button id="nav-calls"><svg class="i"><use href="#i-phone"/></svg><span>Aramalar</span></button></nav>
+<nav id="bottom-nav" aria-label="Ana gezinme"><button id="nav-chats" class="active"><svg class="i"><use href="#i-chat"/></svg><span>Sohbetler</span></button><button id="nav-status"><svg class="i"><use href="#i-status"/></svg><span>Durum</span></button><button id="nav-calls"><svg class="i"><use href="#i-phone"/></svg><span>Aramalar</span></button></nav>
 
 
 <div id="mback"></div>
@@ -916,6 +924,7 @@ $("fab-new").onclick = () => pageNewChatPicker();
 /* ================= SOHBET DEĞİŞTİRME & SOHBETİ TEMİZLEME ================= */
 function switchChat(chatId, dmPeer){
   document.body.classList.remove("home-list");
+  fetchVersion++;
   activeChat = chatId || ROOM_GENERAL;
   LS.set("active_chat", activeChat);
   if(dmPeer) trackRecentDM(dmPeer);
@@ -961,7 +970,6 @@ let homeListMode=true;
 function renderSideChats(){const list=$("side-list");if(!list)return;const entries=[{id:ROOM_GENERAL,title:"Sohbet Odası",sub:"Genel sohbet",icon:"chat"},...Object.values(groups).filter(g=>!g.members||!g.members.length||g.members.includes(me)).map(g=>({id:g.id,title:g.name,sub:g.desc||"Grup sohbeti"})),...recentDMs.map(peer=>({id:dmIdFor(me,peer),title:dn(peer),sub:"Özel mesaj",peer}))];list.innerHTML=entries.map(e=>'<div class="side-item" data-sidechat="'+esc(e.id)+'"><div class="a" '+(e.icon?'style="background:var(--ac)"':'data-av="'+esc(e.peer||e.id)+'"')+'">'+(e.icon?'💬':'')+'</div><div class="side-meta"><b>'+esc(e.title)+'</b><small>'+esc(e.sub)+'</small></div></div>').join("")||'<div class="empty">Henüz sohbet yok.</div>';list.querySelectorAll("[data-sidechat]").forEach(row=>row.onclick=()=>{document.body.classList.remove("home-list");switchChat(row.dataset.sidechat,row.dataset.sidechat.startsWith("dm:")?otherInDm(row.dataset.sidechat,me):null);renderSideChats();});const si=$("side-search-input");if(si){si.oninput=()=>{const q=si.value.toLocaleLowerCase("tr");list.querySelectorAll("[data-sidechat]").forEach(row=>row.style.display=row.textContent.toLocaleLowerCase("tr").includes(q)?"flex":"none");};}refreshAv(list);}
 $("side-new").onclick=()=>pageNewChatPicker();$("side-settings").onclick=()=>openSettingsPage();
 function openStatusPage(){const statuses=J("local_statuses",[]);openSub("Durum",'<div class="hero"><div class="a" style="background:var(--ac)">◉</div><div><b>Durumlar</b><small>24 saatlik paylaşımlar</small></div></div><button class="btn" id="status-add">＋ Durum ekle</button><div class="sec">Son durumlar</div><div id="status-list"></div>',root=>{const b=$("status-list");b.innerHTML=statuses.length?statuses.map(s=>'<div class="si"><div class="a" style="background:var(--ac)">S</div><div class="tt"><b>'+esc(s.author)+'</b><small>'+esc(s.text)+' · '+esc(new Date(s.at).toLocaleString("tr-TR"))+'</small></div></div>').join(""):'<div class="empty">Henüz durum paylaşımı yok.</div>'; $("status-add").onclick=()=>openSub("Durum paylaş",'<textarea id="status-text" rows="3" placeholder="Ne paylaşmak istiyorsun?"></textarea><button class="btn" id="status-post">Paylaş</button>',()=>{$("status-post").onclick=()=>{const text=$("status-text").value.trim();if(!text)return toast("Durum yaz.");const arr=J("local_statuses",[]);arr.unshift({author:dn(me),text,at:new Date().toISOString()});SJ("local_statuses",arr.slice(0,30));toast("Durum kaydedildi (yalnızca bu cihazda).");openStatusPage();};});});}
-function openChannelsPage(){const channels=J("followed_channels",[]);openSub("Kanallar",'<div class="hero"><div class="a" style="background:var(--ac)">#</div><div><b>Kanalları keşfet</b><small>Takip ettiğin kanallar</small></div></div><div class="sec">Örnek kanallar</div><div id="channels-list"></div>',()=>{const defs=[["Holdingciler Duyuruları","Uygulama duyuruları"],["Teknoloji Gündemi","Teknoloji haberleri"],["Oyun Dünyası","Oyun duyuruları"]];$("channels-list").innerHTML=defs.map(d=>'<div class="sti"><div class="a" style="background:var(--ac)">#</div><div class="nfo"><b>'+d[0]+'</b><small>'+d[1]+'</small></div><button class="mini" data-follow="'+esc(d[0])+'">'+(channels.includes(d[0])?"Takipte":"Takip et")+'</button></div>').join("");$("channels-list").querySelectorAll("[data-follow]").forEach(btn=>btn.onclick=()=>{let a=J("followed_channels",[]);const name=btn.dataset.follow;a=a.includes(name)?a.filter(x=>x!==name):a.concat(name);SJ("followed_channels",a);openChannelsPage();});});}
 function renderMainMenu(){
   const grpList = Object.values(groups).filter(g=>!g.members || !g.members.length || g.members.includes(me));
   let chatsHtml = '<div class="msec-lbl">Sohbetler</div>'
@@ -1000,18 +1008,18 @@ function renderMainMenu(){
   $("m-se").onclick = () => { menuShow(false); openSettingsPage(); };
 }
 $("mb").onclick = () => openSettingsPage();
-function setNavActive(id){ ["nav-chats","nav-status","nav-channels","nav-calls"].forEach(k=>{const el=$(k);if(el)el.classList.toggle("active",k===id);});}
+function setNavActive(id){ ["nav-chats","nav-status","nav-calls"].forEach(k=>{const el=$(k);if(el)el.classList.toggle("active",k===id);});}
 function closeNavOverlays(){ $("menu").style.display="none"; $("mback").style.display="none"; $("sp").style.display="none"; $("subp").style.display="none"; $("v").style.display="none"; $("msgact").style.display="none"; $("cps").style.display="none"; }
 $("nav-chats").onclick=()=>{closeNavOverlays();setNavActive("nav-chats");document.body.classList.add("home-list");renderSideChats();};
 $("nav-status").onclick=()=>{closeNavOverlays();setNavActive("nav-status");document.body.classList.remove("home-list");openStatusPage();};
-$("nav-channels").onclick=()=>{closeNavOverlays();setNavActive("nav-channels");document.body.classList.remove("home-list");openChannelsPage();};
+
 $("nav-calls").onclick=()=>{closeNavOverlays();setNavActive("nav-calls");document.body.classList.remove("home-list");openSub("Aramalar",'<div class="hero"><div class="a" style="background:var(--ac)">'+ic("phone")+'</div><div><b>Arama geçmişi</b><small>Arama kayıtları</small></div></div><div class="note" style="padding:16px">Arama geçmişi henüz kaydedilmiyor. Sohbet açıp üstteki arama simgesinden arama başlatabilirsin.</div>');};
 $("mback").onclick = () => menuShow(false);
 $("x").onclick = closeViewerModal;
 
 /* ================= MESAJLAR, SİLME (KENDİNDEN / HERKESTEN) & ANLIK YAKALAMA ================= */
 const knownNames = new Set(), shown = new Set();
-let ALL_MSGS = [], VIEW_MSGS = [], hasOlder = false;
+let ALL_MSGS = [], VIEW_MSGS = [], hasOlder = false, fetchVersion = 0;
 
 function isMessageVisible(m){
   if(!m || !m.id) return false;
@@ -1059,9 +1067,10 @@ function rebuildChatView(keepScroll){
   VIEW_MSGS.forEach(m=>frag.appendChild(rowFor(m,st)));
   box.innerHTML = "";
   if(!VIEW_MSGS.length){
-    const emp = el("div","empty");
-    emp.textContent = activeChat === ROOM_GENERAL ? "Henüz mesaj yok." : "Bu sohbette henüz mesaj yok. İlk mesajı sen gönder!";
+    const emp = el("div","empty-state");
+    emp.innerHTML = '<div class="empty-mark">✦</div><b>'+(activeChat===ROOM_GENERAL?"Sohbet odası hazır":"Sohbet temiz")+'</b><p>Burada yeni mesajlar görünecek. İlk mesajı göndererek sohbeti başlat.</p><button id="empty-first" type="button">Mesaj yaz</button>';
     box.appendChild(emp);
+    const first=$("empty-first"); if(first) first.onclick=()=> $("t").focus();
   } else {
     box.appendChild(frag);
     refreshAv(box);
@@ -1132,44 +1141,43 @@ function ingestIncomingMessage(m, fromRealtime){
   const sid = String(m.id);
   const r = m.room_id || ROOM_GENERAL;
   if(!canSeeInChat(r, me)) return;
-
-  if(!shown.has(sid)){
-    shown.add(sid);
-    knownNames.add(m.sender);
-    if(r.startsWith("dm:")){
-      const peer = otherInDm(r, me);
-      if(peer) trackRecentDM(peer);
-    }
+  const sameRoom = isSameChat(r, activeChat);
+  knownNames.add(m.sender);
+  if(r.startsWith("dm:")){
+    const peer = otherInDm(r, me);
+    if(peer) trackRecentDM(peer);
+  }
+  if(shown.has(sid)) return;
+  shown.add(sid);
+  // Realtime mesajları yalnızca ait oldukları sohbetin belleğine eklenir.
+  if(sameRoom){
     ALL_MSGS.push(m);
     ALL_MSGS.sort((a,b)=>new Date(a.created_at) - new Date(b.created_at));
     saveCache();
-
-    if(isSameChat(r, activeChat) && isMessageVisible(m)){
+    if(isMessageVisible(m)){
       const near = box.scrollHeight - box.scrollTop - box.clientHeight < 180;
       rebuildChatView(!near && m.sender !== me);
       if(near || m.sender === me) box.scrollTop = box.scrollHeight;
     }
-
-    if(fromRealtime && m.sender !== me){
-      const senderLabel = dn(m.sender);
-      const chatLabel = r === ROOM_GENERAL ? "Sohbet Odası" : (r.startsWith("grp:") ? ((groups[r]&&groups[r].name)||"Grup") : senderLabel);
-      const bodyPreview = m.body || (m.media_type === "video" ? "Video gönderdi" : (m.media_url ? "Fotoğraf gönderdi" : "Yeni mesaj"));
-      if(!isSameChat(r, activeChat) || document.hidden || !document.hasFocus()){
-        pushLocalNotif(chatLabel, (r === ROOM_GENERAL || r.startsWith("grp:") ? senderLabel + ": " : "") + bodyPreview, r);
-      }
-      if(!isSameChat(r, activeChat)){
-        toast(chatLabel + ": " + bodyPreview);
-      }
+  }
+  if(fromRealtime && m.sender !== me){
+    const senderLabel = dn(m.sender);
+    const chatLabel = r === ROOM_GENERAL ? "Sohbet Odası" : (r.startsWith("grp:") ? ((groups[r]&&groups[r].name)||"Grup") : senderLabel);
+    const bodyPreview = m.body || (m.media_type === "video" ? "Video gönderdi" : (m.media_url ? "Fotoğraf gönderdi" : "Yeni mesaj"));
+    if(!sameRoom || document.hidden || !document.hasFocus()){
+      pushLocalNotif(chatLabel, (r === ROOM_GENERAL || r.startsWith("grp:") ? senderLabel + ": " : "") + bodyPreview, r);
     }
+    if(!sameRoom) toast(chatLabel + ": " + bodyPreview);
   }
 }
-
 const histN = () => +(LS.get("hist")||100);
 async function fetchLatest(){
+  const requestedChat = activeChat, version = ++fetchVersion;
   const N = histN();
   let q = db.from("messages").select();
-  q = filterRoomQuery(q, activeChat);
+  q = filterRoomQuery(q, requestedChat);
   const r = await q.order("created_at",{ascending:false}).limit(N);
+  if(version !== fetchVersion || requestedChat !== activeChat) return;
   if(r.error){ console.warn("Mesajlar yüklenemedi:",r.error.message); toast("Mesajlar yüklenemedi. Bağlantını kontrol et."); return; }
   const rows = (r.data||[]).reverse();
   ALL_MSGS = rows;
@@ -1826,7 +1834,7 @@ async function joinCall(video){
   try{ stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}, video: video ? {facingMode:"user"} : false}); }
   catch(e){ alert("Kamera/mikrofon izni verilmedi: " + e.message); return false; }
   call = {video:video, peers:{}, local:stream, cam:video, facing:"user"};
-  $("grid").innerHTML = ""; call.lt = addTile(myId,me,true); call.lt.v.srcObject = stream;
+  $("grid").innerHTML = ""; $("grid").classList.toggle("audio-mode",!video); call.lt = addTile(myId,me,true); call.lt.v.srcObject = stream;
   if(video) call.lt.v.classList.add("mir");
   $("bc").style.display = $("bf").style.display = video ? "flex" : "none";
   $("bm").className = ""; $("bc").className = ""; $("bm").innerHTML = ic("mic"); $("bc").innerHTML = ic("video");
@@ -1879,7 +1887,7 @@ function hangup(){
   if(!call) return;
   sig("bye"); Object.keys(call.peers).forEach(id=>dropPeer(id));
   call.local.getTracks().forEach(t=>t.stop()); call = null;
-  $("call").style.display = "none"; $("grid").innerHTML = "";
+  $("call").style.display = "none"; $("grid").classList.remove("audio-mode"); $("grid").innerHTML = "";
 }
 async function startCall(video){
   if(call) return;
@@ -1891,7 +1899,7 @@ let ringT, ringVideo = false;
 function incoming(p){
   if(call) return;
   ringVideo = !!p.video;
-  $("rt").innerHTML = ic(p.video?"video":"phone") + "<span style='display:block'>" + esc(dn(p.name)) + " arıyor</span>";
+  $("rt").innerHTML = '<div class="ring-avatar" data-av="'+esc(p.name)+'"></div>'+ic(p.video?"video":"phone") + "<span style='display:block'>" + esc(dn(p.name)) + " arıyor</span>"; refreshAv($("ring"));
   $("ring").style.display = "flex";
   if(navigator.vibrate && lb("vib",true)) navigator.vibrate([300,150,300]);
   clearTimeout(ringT); ringT = setTimeout(()=>$("ring").style.display="none",40000);
