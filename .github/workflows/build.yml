@@ -24,6 +24,18 @@ jobs:
           cp icon-192.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           sed -i "s/__BUILD__/$(date -u +%Y-%m-%dT%H:%M:%SZ)/" app/src/main/assets/index.html
 
+      - name: JavaScript syntax check
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const vm = require('vm');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\\b(?![^>]*\\bsrc=)[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+          if (!scripts.length) throw new Error('Inline JavaScript bulunamadı');
+          scripts.forEach((m, i) => new vm.Script(m[1], { filename: `inline-${i}.js` }));
+          console.log(`JavaScript syntax OK (${scripts.length} inline script)`);
+          NODE
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
