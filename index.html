@@ -1170,6 +1170,7 @@ async function fetchLatest(){
   let q = db.from("messages").select();
   q = filterRoomQuery(q, activeChat);
   const r = await q.order("created_at",{ascending:false}).limit(N);
+  if(r.error){ console.warn("Mesajlar yüklenemedi:",r.error.message); toast("Mesajlar yüklenemedi. Bağlantını kontrol et."); return; }
   const rows = (r.data||[]).reverse();
   ALL_MSGS = rows;
   shown.clear();
@@ -1201,12 +1202,15 @@ async function loadOlder(){
   if(!ALL_MSGS.length) return;
   let q = db.from("messages").select().lt("created_at",ALL_MSGS[0].created_at);
   q = filterRoomQuery(q, activeChat);
-  const r = await q.order("created_at",{ascending:false}).limit(50);
-  const rows = (r.data||[]).reverse();
-  rows.forEach(m=>{ shown.add(String(m.id)); knownNames.add(m.sender); });
-  ALL_MSGS = rows.concat(ALL_MSGS);
-  hasOlder = rows.length === 50;
-  rebuildChatView(true);
+  try{
+    const r = await q.order("created_at",{ascending:false}).limit(50);
+    if(r.error){ toast("Eski mesajlar yüklenemedi."); return; }
+    const rows = (r.data||[]).reverse();
+    rows.forEach(m=>{ shown.add(String(m.id)); knownNames.add(m.sender); });
+    ALL_MSGS = rows.concat(ALL_MSGS);
+    hasOlder = rows.length === 50;
+    rebuildChatView(true);
+  }catch(e){ console.error("loadOlder error",e); toast("Eski mesajlar yüklenemedi."); }
 }
 
 // Uzun basma ile mesaj menüsü (Benden sil / Herkesten sil)
@@ -1253,18 +1257,31 @@ async function send(extra,text){
   extra = extra || {};
   const body = text !== undefined ? text : $("t").value.trim();
   if(!body && !extra.media_url) return;
-  if(text === undefined) $("t").value = "";
+  const btn = $("s");
+  if(btn.disabled) return;
+  btn.disabled = true;
   const payload = Object.assign({sender:me, body:body, room_id:activeChat}, extra);
-  let r = await db.from("messages").insert(payload).select().single();
-  // Never retry without room_id: that can leak private messages into general chat.
-  if(r.error){ toast("Mesaj gönderilemedi: " + r.error.message); return; }
-  const saved = Object.assign({room_id: activeChat}, r.data);
-  ingestIncomingMessage(saved, false);
-  bc("new_msg", {msg: saved});
+  try{
+    const r = await db.from("messages").insert(payload).select().single();
+    // Never retry without room_id: that can leak private messages into general chat.
+    if(r.error){
+      toast("Mesaj gönderilemedi: " + r.error.message);
+      return;
+    }
+    if(text === undefined) $("t").value = "";
+    const saved = Object.assign({room_id: activeChat}, r.data);
+    ingestIncomingMessage(saved, false);
+    bc("new_msg", {msg: saved});
+  }catch(e){
+    toast("Mesaj gönderilemedi. Bağlantını kontrol edip tekrar dene.");
+    console.error("send error",e);
+  }finally{
+    btn.disabled = false;
+  }
 }
 
 $("s").onclick = () => send();
-$("t").onkeydown = e => { if(e.key === "Enter" && lb("ent",true)) send(); };
+$("t").onkeydown = e => { if(e.key === "Enter" && lb("ent",true)){ e.preventDefault(); send(); } };
 let lastTyp = 0;
 $("t").oninput = () => { const n = Date.now(); if(n-lastTyp > 2000 && lb("typ",true)){ lastTyp = n; bc("typing",{name:me, room_id:activeChat}); } };
 $("f").onchange = async e => {
