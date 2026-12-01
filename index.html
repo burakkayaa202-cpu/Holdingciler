@@ -1831,7 +1831,7 @@ function startRealtime(){
 const ICE = [{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}];
 let call = null;
 const sig = (t,o) => bc("sig",Object.assign({t:t,from:myId,name:me},o||{}));
-function layout(){ const n = $("grid").children.length; $("grid").className = n<=1 ? "g1" : n===2 ? "g2" : "gN"; }
+function layout(){ const n = $("grid").children.length; $("grid").className = (n<=1 ? "g1" : n===2 ? "g2" : "gN") + (call && !call.video ? " audio-mode" : ""); }
 function addTile(id,name,local){
   const t = el("div","tile"+(local?" loc":"")); t.id = "tl_"+id;
   t.innerHTML = '<div class="a" data-av="'+esc(name)+'"></div><video autoplay playsinline'+(local?" muted":"")+'></video><div class="nm">'+esc(local?"Sen":dn(name))+'</div>';
