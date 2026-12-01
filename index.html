@@ -296,6 +296,10 @@ body:not(.home-list) footer{display:none!important}
 #bottom-nav button{position:relative;z-index:10000;pointer-events:auto!important;touch-action:manipulation}
 #subp,#sp,#stp{bottom:calc(68px + env(safe-area-inset-bottom))}
 #subp{overflow:hidden}
+/* Android WebView navigation input fix */
+#bottom-nav{isolation:isolate;z-index:2147483000!important;pointer-events:auto!important}
+#bottom-nav button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer;pointer-events:auto!important}
+#bottom-nav button svg,#bottom-nav button span{pointer-events:none}
 </style></head><body class="home-list">
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1077,11 +1081,17 @@ function goMainTab(tab){
   if(tab==="nav-status"){openStatusPage();return;}
   openSub("Aramalar",'<div class="hero"><div class="a" style="background:var(--ac)">'+ic("phone")+'</div><div><b>Arama geçmişi</b><small>Arama kayıtları</small></div></div><div class="note" style="padding:16px">Arama geçmişi henüz kaydedilmiyor. Sohbet açıp üstteki arama simgesinden arama başlatabilirsin.</div>');
 }
-["nav-chats","nav-status","nav-calls"].forEach(id=>{
-  const btn=$(id); if(!btn)return;
-  btn.onclick=(ev)=>{ev.preventDefault();ev.stopPropagation();goMainTab(id);};
-  btn.addEventListener("touchend",ev=>{ev.preventDefault();goMainTab(id);},{passive:false});
-});
+// Single delegated click handler. Avoid competing touchend+click events in Android WebView.
+const mainNav=$("bottom-nav");
+if(mainNav){
+  ["nav-chats","nav-status","nav-calls"].forEach(id=>{const b=$(id);if(b)b.onclick=null;});
+  mainNav.addEventListener("click",function(ev){
+    const button=ev.target.closest("button[id^='nav-']");
+    if(!button || !mainNav.contains(button)) return;
+    ev.preventDefault(); ev.stopPropagation();
+    goMainTab(button.id);
+  },true);
+}
 $("mback").onclick = () => menuShow(false);
 $("x").onclick = closeViewerModal;
 
