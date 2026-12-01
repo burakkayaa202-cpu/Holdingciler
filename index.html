@@ -940,15 +940,25 @@ function switchChat(chatId, dmPeer){
 async function clearChatMessages(targetChatId){
   const cid = targetChatId || activeChat;
   if(!confirm("Bu sohbetteki mesajlar temizlensin mi?")) return;
-  clearedAtMap[cid] = new Date().toISOString();
-  SJ("cleared_at", clearedAtMap);
   if(cid === ROOM_GENERAL){
-    MSGS.filter(m=>isSameChat(m.room_id, cid)).forEach(m=>{ hiddenMsgIds.add(String(m.id)); });
+    ALL_MSGS.filter(m=>isSameChat(m.room_id,cid)).forEach(m=>hiddenMsgIds.add(String(m.id)));
     SJ("hidden_msgs", [...hiddenMsgIds]);
+    clearedAtMap[cid] = new Date().toISOString();
+    SJ("cleared_at",clearedAtMap);
+    ALL_MSGS = ALL_MSGS.filter(m=>!isSameChat(m.room_id,cid));
   } else {
-    try{ await db.from("messages").delete().eq("room_id", cid); }catch(e){}
-    bc("msg_clear", {room_id: cid, by: me});
+    try{
+      const result = await db.from("messages").delete().eq("room_id",cid);
+      if(result.error){ toast("Sohbet temizlenemedi: "+result.error.message); return; }
+      clearedAtMap[cid] = new Date().toISOString();
+      SJ("cleared_at",clearedAtMap);
+      ALL_MSGS = [];
+      shown.clear();
+      SJ("mc_"+cid,[]);
+      bc("msg_clear",{room_id:cid,by:me});
+    }catch(e){ console.error("clear chat error",e); toast("Sohbet temizlenemedi. Tekrar dene."); return; }
   }
+  SJ("mc_"+cid,ALL_MSGS);
   rebuildChatView();
   toast("Sohbet temizlendi");
 }
@@ -1949,6 +1959,9 @@ $("lenter").onclick = () => {
 };
 $("lname").onkeydown = e => { if(e.key === "Enter") $("lenter").click(); };
 
+window.__fcmToken = function(token){
+  if(typeof token === "string" && token.length > 20) LS.set("fcm_token",token);
+};
 /* ================= BAŞLATMA ================= */
 async function startApp(){
   $("lg").style.display = "none";
@@ -1956,6 +1969,10 @@ async function startApp(){
     try{ NA.requestNotificationPerm(); }catch(e){}
   } else if("Notification" in window && Notification.permission === "default"){
     try{ Notification.requestPermission(); }catch(e){}
+  }
+  // Native FCM token is kept locally until a secure authenticated push-registration endpoint exists.
+  if(NA && typeof NA.getFcmToken === "function"){
+    try{ NA.getFcmToken(); }catch(e){ console.warn("FCM token request failed",e); }
   }
   applyTheme(activeChat);
   updateHeaderChat();
