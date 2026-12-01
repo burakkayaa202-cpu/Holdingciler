@@ -264,6 +264,33 @@ body{padding-bottom:64px} footer{padding-bottom:calc(8px + env(safe-area-inset-b
 
 /* WhatsApp-style tablet chat layout and status/channel navigation */
 #chat-sidebar{display:none;flex-direction:column;overflow:auto;background:var(--hd);border-right:1px solid var(--bd);min-width:0}#chat-sidebar .side-head{padding:14px 12px 8px;display:flex;align-items:center;gap:8px;font-weight:700;font-size:19px}#chat-sidebar .side-search{margin:4px 10px 10px;padding:10px 12px;border-radius:24px;background:var(--pn);color:var(--sb);font-size:13px}#chat-sidebar .side-item{display:flex;align-items:center;gap:10px;padding:11px 12px;border-bottom:1px solid var(--bd);cursor:pointer;min-height:60px}#chat-sidebar .side-item.active{background:color-mix(in srgb,var(--ac) 12%,transparent)}#chat-sidebar .side-item .a{width:44px;height:44px}#chat-sidebar .side-item .side-meta{min-width:0;flex:1}#chat-sidebar .side-item b,#chat-sidebar .side-item small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#chat-sidebar .side-item small{color:var(--sb);margin-top:4px;font-size:12px}#chat-welcome{display:none;flex:1;align-items:center;justify-content:center;flex-direction:column;text-align:center;color:var(--sb);padding:24px;background:var(--bg)}#chat-welcome b{font-size:22px;color:var(--tx);margin:12px 0 6px}#chat-shell{min-height:0;flex:1;display:flex;flex-direction:column}body.home-list #chat-sidebar{display:flex}body.home-list #chat-welcome{display:flex}body.home-list #chat-shell,body.home-list #hdr-info,body.home-list #hdr-theme,body.home-list #hdr-clear,body.home-list #cv,body.home-list #cw,body.home-list footer,body.home-list #fab-new{display:none!important}body.home-list header{display:none}body.home-list #chat-sidebar{width:100%}@media(min-width:760px){body.home-list{display:flex;flex-direction:row;flex-wrap:wrap}body.home-list #chat-sidebar{width:36%;max-width:420px;height:calc(100dvh - 72px)}body.home-list #chat-welcome{display:flex;width:auto;flex:1;height:calc(100dvh - 72px)}body.home-list #bottom-nav{width:100%}body:not(.home-list) #chat-sidebar{display:flex;width:32%;max-width:380px}body:not(.home-list) header{flex:1 1 calc(68% - 380px);width:calc(68% - 380px)}body:not(.home-list) #chat-shell{flex:1 1 calc(68% - 380px);width:calc(68% - 380px)}body:not(.home-list) footer{flex:1 1 calc(68% - 380px);width:calc(68% - 380px)}body:not(.home-list) #fab-new{display:none}}@media(max-width:759px){body.home-list #chat-sidebar{display:flex;height:calc(100dvh - 70px)}body.home-list #chat-welcome{display:none}body:not(.home-list) #chat-sidebar{display:none}body:not(.home-list) header{display:flex}}
+
+/* Holdingciler özel tablet/telefon CSS katmanı */
+:root{--hc-ease:cubic-bezier(.2,.8,.2,1)}
+#bottom-nav{z-index:80;min-height:62px;backdrop-filter:blur(18px);background:color-mix(in srgb,var(--hd) 92%,transparent)}
+#bottom-nav button{min-height:48px}
+#bottom-nav button.active{transform:translateY(-1px)}
+.nav-dot{position:absolute;width:7px;height:7px;border-radius:50%;background:#ff5c6c;top:7px;right:7px;display:none}
+#notif-btn{position:relative}
+#fab-new{display:none}
+body.home-list #fab-new{display:flex}
+body.home-list footer{display:none!important}
+body:not(.home-list) #fab-new{display:none!important}
+body:not(.home-list) footer{display:none!important}
+#chat-shell{min-height:0}
+#msgs{padding-bottom:16px}
+#bottom-nav{left:0;right:0}
+#sp,#subp,#stp{bottom:calc(66px + env(safe-area-inset-bottom))}
+#sp .pgb,#subp .pgb,#stp #stl{padding-bottom:12px}
+#sp header,#subp header,#stp header{padding-top:calc(8px + env(safe-area-inset-top))}
+#bottom-nav button span{letter-spacing:.1px}
+@media(min-width:700px){
+ #bottom-nav{left:0;right:auto;width:min(100%,760px);padding-inline:12px}
+ #bottom-nav button{flex-direction:row;gap:9px;font-size:13px;border-radius:14px}
+ #bottom-nav button .i{width:20px;height:20px}
+ #fab-new{right:22px;bottom:calc(78px + env(safe-area-inset-bottom))}
+}
+@media(max-width:430px){#bottom-nav{gap:2px;padding-inline:4px}#bottom-nav button{font-size:10px}}
 </style></head><body class="home-list">
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -316,7 +343,7 @@ body{padding-bottom:64px} footer{padding-bottom:calc(8px + env(safe-area-inset-b
 </div>
 
 <div id="chat-sidebar"><div class="side-head">Holdingciler <button class="ib" id="side-new" aria-label="Yeni sohbet">＋</button><button class="ib" id="side-settings" aria-label="Ayarlar">⚙</button></div><div class="side-search">⌕ <input id="side-search-input" placeholder="Sohbet ara" style="border:0;background:transparent;color:var(--tx);width:85%;outline:0"></div><div id="side-list"></div></div><div id="chat-welcome"><b>Holdingciler</b><span>Bir sohbet seç veya yeni sohbet başlat.</span></div><div id="chat-shell"><header>
-  <button class="ib" id="mb" aria-label="Ayarlar"><svg class="i"><use href="#i-sliders"/></svg></button>
+  <button class="ib" id="mb" aria-label="Ayarlar"><svg class="i"><use href="#i-gear"/></svg></button><button class="ib" id="notif-btn" aria-label="Bildirimler"><svg class="i"><use href="#i-bell"/></svg><span class="nav-dot" id="notif-dot"></span></button>
   <div class="info" id="hdr-info"><b id="hdr-title">Sohbet Odası</b><small id="sub"></small></div>
   <button class="ib" id="hdr-theme" aria-label="Sohbet teması"><svg class="i"><use href="#i-palette"/></svg></button>
   <button class="ib" id="hdr-clear" aria-label="Sohbeti temizle"><svg class="i"><use href="#i-broom"/></svg></button>
@@ -1018,12 +1045,15 @@ function renderMainMenu(){
   $("m-se").onclick = () => { menuShow(false); openSettingsPage(); };
 }
 $("mb").onclick = () => openSettingsPage();
+
+$("notif-btn").onclick=()=>{closeNavOverlays();openSub("Bildirimler",'<div class="sec">Bildirim tercihleri</div><button class="si" id="notif-enable">'+ic("bell")+'<span class="tt">Bildirim iznini aç<small>Mesaj ve arama bildirimlerini al</small></span>'+ic("chevron")+'</button><button class="si" id="notif-test">'+ic("bell")+'<span class="tt">Bildirim testi<small>Bu cihazda test bildirimi göster</small></span></button><div class="note">Bildirim izni cihaz ayarlarından da yönetilebilir. Uygulama açıkken gelen mesajlar sohbet listesinde görünür.</div>');const a=$("notif-enable");if(a)a.onclick=()=>{if(NA&&NA.requestNotificationPerm)NA.requestNotificationPerm();else if("Notification" in window)Notification.requestPermission().then(p=>toast(p==="granted"?"Bildirim izni verildi":"İzin verilmedi"));};const b=$("notif-test");if(b)b.onclick=()=>{if("Notification" in window&&Notification.permission==="granted")new Notification("Holdingciler",{body:"Bildirim testi başarılı"});else toast("Önce bildirim iznini aç");};};
+
 function setNavActive(id){ ["nav-chats","nav-status","nav-calls"].forEach(k=>{const el=$(k);if(el)el.classList.toggle("active",k===id);});}
 function closeNavOverlays(){ $("menu").style.display="none"; $("mback").style.display="none"; $("sp").style.display="none"; $("subp").style.display="none"; $("v").style.display="none"; $("msgact").style.display="none"; $("cps").style.display="none"; }
-$("nav-chats").onclick=()=>{closeNavOverlays();setNavActive("nav-chats");document.body.classList.add("home-list");renderSideChats();};
+$("nav-chats").onclick=()=>{closeNavOverlays();setNavActive("nav-chats");document.body.classList.add("home-list");$("fab-new").style.display="flex";renderSideChats();};
 $("nav-status").onclick=()=>{closeNavOverlays();setNavActive("nav-status");document.body.classList.remove("home-list");openStatusPage();};
 
-$("nav-calls").onclick=()=>{closeNavOverlays();setNavActive("nav-calls");document.body.classList.remove("home-list");openSub("Aramalar",'<div class="hero"><div class="a" style="background:var(--ac)">'+ic("phone")+'</div><div><b>Arama geçmişi</b><small>Arama kayıtları</small></div></div><div class="note" style="padding:16px">Arama geçmişi henüz kaydedilmiyor. Sohbet açıp üstteki arama simgesinden arama başlatabilirsin.</div>');};
+$("nav-calls").onclick=()=>{closeNavOverlays();setNavActive("nav-calls");document.body.classList.remove("home-list"); $("fab-new").style.display="none";openSub("Aramalar",'<div class="hero"><div class="a" style="background:var(--ac)">'+ic("phone")+'</div><div><b>Arama geçmişi</b><small>Arama kayıtları</small></div></div><div class="note" style="padding:16px">Arama geçmişi henüz kaydedilmiyor. Sohbet açıp üstteki arama simgesinden arama başlatabilirsin.</div>');};
 $("mback").onclick = () => menuShow(false);
 $("x").onclick = closeViewerModal;
 
