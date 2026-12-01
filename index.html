@@ -850,17 +850,29 @@ function openGroupProfile(gid){
 
 function pageEditGroup(gid){
   const g = groups[gid] || {id:gid, name:"Grup", desc:"", members:[me], admin:me, avatar_url:""};
+  const adminOptions = (g.members||[me]).map(u=>'<option value="'+esc(u)+'" '+(u===(g.admin||me)?"selected":"")+'>'+esc(dn(u))+'</option>').join("");
   openSub("Grup Bilgileri",
-    '<div class="fld"><label>Grup Adı</label><input id="ge-name" value="'+esc(g.name)+'" maxlength="50">'
-    + '<label>Grup Açıklaması</label><textarea id="ge-desc" rows="3" maxlength="200">'+esc(g.desc||"")+'</textarea></div>'
-    + '<button class="btn" id="ge-save">Kaydet</button>',
+    '<div class="prof-top"><div class="a" data-av="'+esc(gid)+'"></div><p>Grup görseli ve yönetim bilgileri</p></div>'
+    + '<div class="fld"><label>Grup Fotoğrafı</label><input id="ge-photo" type="file" accept="image/*">'
+    + '<label>Grup Adı</label><input id="ge-name" value="'+esc(g.name)+'" maxlength="50">'
+    + '<label>Grup Açıklaması</label><textarea id="ge-desc" rows="3" maxlength="200">'+esc(g.desc||"")+'</textarea>'
+    + '<label>Grup Yöneticisi</label><select id="ge-admin">'+adminOptions+'</select></div>'
+    + '<button class="btn" id="ge-save">Değişiklikleri Kaydet</button>',
     ()=>{
       $("ge-save").onclick = async () => {
         const nn = $("ge-name").value.trim() || "Grup";
         const nd = $("ge-desc").value.trim();
-        g.name = nn; g.desc = nd;
+        const ad = $("ge-admin").value || me;
+        const photo = $("ge-photo").files[0];
+        if(photo && photo.size > 8*1024*1024){ toast("Grup fotoğrafı 8 MB'dan küçük olmalı"); return; }
+        $("ge-save").disabled = true;
+        let avatar = g.avatar_url || "";
+        if(photo){ const uploaded = await uploadFile(photo); if(!uploaded){ $("ge-save").disabled=false; return; } avatar=uploaded; }
+        g.name = nn; g.desc = nd; g.admin = ad; g.avatar_url = avatar;
         groups[gid] = g; SJ("groups_cache", groups);
-        try{ await db.from("groups").upsert({id:gid, name:nn, description:nd, members:g.members, admin:g.admin||me}); }catch(e){}
+        const saved = await db.from("groups").upsert({id:gid, name:nn, description:nd, members:g.members, admin:ad, avatar_url:avatar});
+        $("ge-save").disabled = false;
+        if(saved.error){ toast("Grup kaydedilemedi: "+saved.error.message); return; }
         bc("group_update", {group:g});
         updateHeaderChat();
         toast("Grup güncellendi");
